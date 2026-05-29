@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tetris</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      background: #2a251f;
+      background-image: repeating-linear-gradient(45deg, #3a3229 0px, #3a3229 2px, #2a251f 2px, #2a251f 8px);
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 5px;
+      overflow: hidden;
+    }
+
+    .game-container {
+      display: flex;
+      gap: 8px;
+      background: #3c352b;
+      padding: 12px;
+      border: 4px solid #5e5342;
+      box-shadow: 6px 6px 0 #1f1b16;
+      max-width: fit-content;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .game-container::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="1" stitchTiles="stitch"/></filter><rect width="100" height="100" filter="url(%23noise)" opacity="0.1"/></svg>');
+      opacity: 0.3;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+    }
+
+    .play-area {
+      flex-shrink: 0;
+      border: 3px solid #5e5342;
+      background: #2a251f;
+    }
+
+    #tetrisCanvas {
+      display: block;
+      width: 220px;
+      height: 440px;
+      background: #1f1b16;
+      border: 2px solid #7a6a55;
+      image-rendering: pixelated;
+    }
+
+    .info-panel {
+      background: #2f2920;
+      padding: 12px;
+      border: 3px solid #5e5342;
+      box-shadow: inset 1px 1px 0 #1f1b16, inset -1px -1px 0 #6b5e4d;
+      width: 160px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .game-title {
+      text-align: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: #bd8b4a;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      text-shadow: 2px 2px 0 #5a3e2b;
+      font-family: 'Courier New', monospace;
+      border-bottom: 2px solid #6b5a44;
+      padding-bottom: 6px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .stat-box {
+      background: #221e18;
+      padding: 6px;
+      border: 2px solid #5e5342;
+      box-shadow: inset 1px 1px 0 #6b5e4d, inset -1px -1px 0 #2a251f;
+      text-align: center;
+    }
+
+    .stat-label {
+      color: #a88860;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      color: #e6b17e;
+      font-size: 20px;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      text-shadow: 1px 1px 0 #5a3e2b;
+    }
+
+    .next-piece {
+      background: #221e18;
+      padding: 8px;
+      border: 2px solid #5e5342;
+      box-shadow: inset 1px 1px 0 #6b5e4d;
+      text-align: center;
+    }
+
+    .next-title {
+      color: #a88860;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+      border-bottom: 1px dotted #6b5a44;
+      padding-bottom: 2px;
+    }
+
+    #nextCanvas {
+      display: block;
+      margin: 0 auto;
+      background: #1f1b16;
+      border: 2px solid #5e5342;
+      width: 80px;
+      height: 80px;
+      image-rendering: pixelated;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .ctrl-btn {
+      background: #3a3229;
+      border: 3px solid #5e5342;
+      color: #e6b17e;
+      padding: 6px 0;
+      font-size: 16px;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 #1f1b16;
+      text-shadow: 1px 1px 0 #5a3e2b;
+      min-width: 40px;
+    }
+
+    .ctrl-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+      background: #5a4a38;
+    }
+
+    .ctrl-btn.special {
+      color: #ffaa66;
+      background: #4a3f32;
+    }
+
+    .restart {
+      background: #6b5a44;
+      border: 3px solid #5e5342;
+      color: #2a251f;
+      padding: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 #1f1b16;
+      letter-spacing: 1px;
+      width: 100%;
+    }
+
+    .restart:active {
+      transform: translate(3px, 3px);
+      box-shadow: none;
+      background: #8b764f;
+    }
+
+    .key-hint {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      margin-top: 4px;
+      padding: 4px;
+      background: #2a251f;
+      border: 2px solid #5e5342;
+    }
+
+    .key {
+      background: #1f1b16;
+      border: 2px solid #5e5342;
+      color: #bd8b4a;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      box-shadow: 1px 1px 0 #000;
+    }
+
+    .footer {
+      text-align: center;
+      color: #6b5a44;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    .gameover-msg {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #2a251f;
+      padding: 20px 35px;
+      border: 6px solid #8b3a3a;
+      color: #b86b6b;
+      font-size: 26px;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      text-transform: uppercase;
+      box-shadow: 8px 8px 0 #1f1b16;
+      display: none;
+      z-index: 1000;
+      letter-spacing: 3px;
+      text-shadow: 3px 3px 0 #4a2a2a;
+    }
+
+    .record-msg {
+      position: fixed;
+      top: 30%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #6b5a44;
+      padding: 12px 24px;
+      border: 4px solid #e6b17e;
+      color: #2a251f;
+      font-size: 18px;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      box-shadow: 6px 6px 0 #1f1b16;
+      display: none;
+      z-index: 1000;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 500px) {
+      .game-container {
+        padding: 8px;
+        gap: 6px;
+      }
+
+      #tetrisCanvas {
+        width: 180px;
+        height: 360px;
+      }
+
+      .info-panel {
+        width: 140px;
+        padding: 8px;
+      }
+
+      .stat-value {
+        font-size: 18px;
+      }
+
+      .ctrl-btn {
+        padding: 5px 0;
+        font-size: 14px;
+      }
+
+      .game-title {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="game-container">
+  <div class="play-area">
+    <canvas id="tetrisCanvas" width="220" height="440"></canvas>
+  </div>
+
+  <div class="info-panel">
+    <div class="game-title">TETRIS</div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">SCORE</div>
+        <div class="stat-value" id="score">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">LINES</div>
+        <div class="stat-value" id="lines">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">LEVEL</div>
+        <div class="stat-value" id="level">1</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">BEST</div>
+        <div class="stat-value" id="highScore">0</div>
+      </div>
+    </div>
+
+    <div class="next-piece">
+      <div class="next-title">NEXT</div>
+      <canvas id="nextCanvas" width="80" height="80"></canvas>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl-btn" onclick="moveLeft()">←</button>
+      <button class="ctrl-btn special" onclick="rotatePiece()">↻</button>
+      <button class="ctrl-btn" onclick="moveRight()">→</button>
+      <button class="ctrl-btn" onclick="moveDown()">↓</button>
+      <button class="ctrl-btn special" onclick="hardDrop()">⬇⬇</button>
+      <button class="ctrl-btn" onclick="togglePause()">⏸</button>
+    </div>
+
+    <button class="restart" onclick="restartGame()">
+      RESTART
+    </button>
+
+    <div class="key-hint">
+      <span class="key">←</span>
+      <span class="key">→</span>
+      <span class="key">↓</span>
+      <span class="key">↑</span>
+      <span class="key">␣</span>
+    </div>
+
+    <div class="footer">TETRIS</div>
+  </div>
+</div>
+
+<div class="gameover-msg" id="gameOverMsg">GAME OVER</div>
+<div class="record-msg" id="recordMsg">🏆 NEW RECORD</div>
+
+<script>
+  const canvas = document.getElementById('tetrisCanvas');
+  const ctx = canvas.getContext('2d');
+  const nextCanvas = document.getElementById('nextCanvas');
+  const nextCtx = nextCanvas.getContext('2d');
+
+  const COLS = 10;
+  const ROWS = 20;
+  const BLOCK_SIZE = 22;
+  const NEXT_SIZE = 16;
+
+  const PIECES = [
+    { shape: [[0,0,0,0], [1,1,1,1], [0,0,0,0], [0,0,0,0]], color: '#bd8b4a' },
+    { shape: [[0,0,0,0], [0,1,1,0], [0,1,1,0], [0,0,0,0]], color: '#b86b6b' },
+    { shape: [[0,0,0,0], [0,1,0,0], [1,1,1,0], [0,0,0,0]], color: '#8b764f' },
+    { shape: [[0,0,0,0], [0,1,1,0], [1,1,0,0], [0,0,0,0]], color: '#6b8b6b' },
+    { shape: [[0,0,0,0], [1,1,0,0], [0,1,1,0], [0,0,0,0]], color: '#8b5a4a' },
+    { shape: [[0,0,0,0], [1,0,0,0], [1,1,1,0], [0,0,0,0]], color: '#5a6b8b' },
+    { shape: [[0,0,0,0], [0,0,1,0], [1,1,1,0], [0,0,0,0]], color: '#8b6b5a' }
+  ];
+
+  let board = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+  let currentPiece = null;
+  let nextPiece = null;
+  let score = 0;
+  let lines = 0;
+  let highScore = localStorage.getItem('grungeTetris') || 0;
+  let level = 1;
+  let gameOver = false;
+  let paused = false;
+  let dropTime = 800;
+  let lastTime = 0;
+
+  document.getElementById('highScore').textContent = highScore;
+
+  function randomPiece() {
+    return JSON.parse(JSON.stringify(PIECES[Math.floor(Math.random() * PIECES.length)]));
+  }
+
+  function newGame() {
+    board = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+    nextPiece = randomPiece();
+    createPiece();
+    gameOver = false;
+    paused = false;
+    score = 0;
+    lines = 0;
+    level = 1;
+    dropTime = 800;
+    updateDisplay();
+    document.getElementById('gameOverMsg').style.display = 'none';
+  }
+
+  function createPiece() {
+    if (!nextPiece) nextPiece = randomPiece();
+    currentPiece = {
+      ...nextPiece,
+      x: Math.floor(COLS / 2) - 2,
+      y: 0
+    };
+    nextPiece = randomPiece();
+
+    if (collision(currentPiece.shape, currentPiece.x, currentPiece.y)) {
+      gameOver = true;
+      document.getElementById('gameOverMsg').style.display = 'block';
+
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('grungeTetris', highScore);
+        document.getElementById('recordMsg').style.display = 'block';
+        setTimeout(() => {
+          document.getElementById('recordMsg').style.display = 'none';
+        }, 1500);
+      }
+    }
+  }
+
+  function collision(shape, x, y) {
+    for (let r = 0; r < shape.length; r++) {
+      for (let c = 0; c < shape[0].length; c++) {
+        if (shape[r][c]) {
+          const nx = x + c;
+          const ny = y + r;
+          if (nx < 0 || nx >= COLS || ny >= ROWS || ny < 0) return true;
+          if (ny >= 0 && board[ny][nx] !== 0) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function lock() {
+    if (!currentPiece) return;
+    for (let r = 0; r < currentPiece.shape.length; r++) {
+      for (let c = 0; c < currentPiece.shape[0].length; c++) {
+        if (currentPiece.shape[r][c]) {
+          const y = currentPiece.y + r;
+          const x = currentPiece.x + c;
+          if (y >= 0 && y < ROWS && x >= 0 && x < COLS) {
+            board[y][x] = currentPiece.color;
+          }
+        }
+      }
+    }
+    checkLines();
+    createPiece();
+    updateDisplay();
+  }
+
+  function checkLines() {
+    let cleared = 0;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (board[r].every(c => c !== 0)) {
+        board.splice(r, 1);
+        board.unshift(Array(COLS).fill(0));
+        cleared++;
+        r++;
+      }
+    }
+    if (cleared > 0) {
+      lines += cleared;
+      score += cleared * 100 * level;
+      level = Math.floor(lines / 5) + 1;
+      dropTime = Math.max(200, 800 - (level - 1) * 80);
+    }
+  }
+
+  function moveLeft() {
+    if (!currentPiece || gameOver || paused) return;
+    if (!collision(currentPiece.shape, currentPiece.x - 1, currentPiece.y)) {
+      currentPiece.x--;
+    }
+  }
+
+  function moveRight() {
+    if (!currentPiece || gameOver || paused) return;
+    if (!collision(currentPiece.shape, currentPiece.x + 1, currentPiece.y)) {
+      currentPiece.x++;
+    }
+  }
+
+  function moveDown() {
+    if (!currentPiece || gameOver || paused) return;
+    if (!collision(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+      currentPiece.y++;
+    } else {
+      lock();
+    }
+  }
+
+  function rotatePiece() {
+    if (!currentPiece || gameOver || paused) return;
+    const rotated = currentPiece.shape[0].map((_, i) =>
+        currentPiece.shape.map(r => r[i]).reverse()
+    );
+    if (!collision(rotated, currentPiece.x, currentPiece.y)) {
+      currentPiece.shape = rotated;
+    }
+  }
+
+  function hardDrop() {
+    if (!currentPiece || gameOver || paused) return;
+    while (!collision(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+      currentPiece.y++;
+    }
+    lock();
+  }
+
+  function togglePause() {
+    if (gameOver) return;
+    paused = !paused;
+  }
+
+  function restartGame() {
+    newGame();
+  }
+
+  function updateDisplay() {
+    document.getElementById('score').textContent = score;
+    document.getElementById('lines').textContent = lines;
+    document.getElementById('level').textContent = level;
+    document.getElementById('highScore').textContent = highScore;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#1f1b16';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = '#3a3229';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= COLS; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * BLOCK_SIZE, 0);
+      ctx.lineTo(i * BLOCK_SIZE, canvas.height);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= ROWS; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, i * BLOCK_SIZE);
+      ctx.lineTo(canvas.width, i * BLOCK_SIZE);
+      ctx.stroke();
+    }
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (board[r][c]) {
+          ctx.fillStyle = board[r][c];
+          ctx.fillRect(c * BLOCK_SIZE + 1, r * BLOCK_SIZE + 1, BLOCK_SIZE - 3, BLOCK_SIZE - 3);
+          ctx.strokeStyle = '#00000033';
+          ctx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
+        }
+      }
+    }
+
+    if (currentPiece && !gameOver) {
+      for (let r = 0; r < currentPiece.shape.length; r++) {
+        for (let c = 0; c < currentPiece.shape[0].length; c++) {
+          if (currentPiece.shape[r][c]) {
+            const x = (currentPiece.x + c) * BLOCK_SIZE;
+            const y = (currentPiece.y + r) * BLOCK_SIZE;
+            ctx.fillStyle = currentPiece.color;
+            ctx.fillRect(x + 1, y + 1, BLOCK_SIZE - 3, BLOCK_SIZE - 3);
+            ctx.strokeStyle = '#00000033';
+            ctx.strokeRect(x, y, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
+          }
+        }
+      }
+    }
+
+    nextCtx.fillStyle = '#1f1b16';
+    nextCtx.fillRect(0, 0, 80, 80);
+
+    if (nextPiece) {
+      const offX = (80 - (nextPiece.shape[0].length * NEXT_SIZE)) / 2;
+      const offY = (80 - (nextPiece.shape.length * NEXT_SIZE)) / 2;
+
+      for (let r = 0; r < nextPiece.shape.length; r++) {
+        for (let c = 0; c < nextPiece.shape[0].length; c++) {
+          if (nextPiece.shape[r][c]) {
+            nextCtx.fillStyle = nextPiece.color;
+            nextCtx.fillRect(
+                offX + c * NEXT_SIZE + 1,
+                offY + r * NEXT_SIZE + 1,
+                NEXT_SIZE - 2,
+                NEXT_SIZE - 2
+            );
+          }
+        }
+      }
+    }
+  }
+
+  function gameLoop(time) {
+    if (!gameOver && !paused) {
+      if (time - lastTime > dropTime) {
+        if (currentPiece) {
+          if (!collision(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+            currentPiece.y++;
+          } else {
+            lock();
+          }
+        }
+        lastTime = time;
+      }
+    }
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    e.preventDefault();
+    switch(e.key) {
+      case 'ArrowLeft': moveLeft(); break;
+      case 'ArrowRight': moveRight(); break;
+      case 'ArrowDown': moveDown(); break;
+      case 'ArrowUp': rotatePiece(); break;
+      case ' ': hardDrop(); break;
+      case 'p': togglePause(); break;
+      case 'r': restartGame(); break;
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key.startsWith('Arrow') || e.key === ' ') {
+      e.preventDefault();
+    }
+  }, false);
+
+  newGame();
+  requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
